@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#060917">
+  <title>Таймер-ГИФ для Scratch</title>
+  <meta name="description" content="Сделай красивую GIF-анимацию таймера для спрайтов Scratch: обратный отсчёт или счёт вперёд.">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <main class="shell">
+    <header class="hero">
+      <div class="hero-badge">✨ Для спрайтов Scratch</div>
+      <h1>Таймер, который<br><span class="gradient-text">оживает</span></h1>
+      <p class="hero-sub">
+        Напиши время, выбери цвет и размер — получи красивую GIF-анимацию.
+        А&nbsp;для Scratch скачай готовые кадры.
+      </p>
+    </header>
+
+    <div class="layout">
+      <section class="card controls-card" aria-labelledby="controls-title">
+        <h2 id="controls-title" class="sr-only">Настройки таймера</h2>
+
+        <form id="timerForm" novalidate>
+          <div class="field">
+            <label class="field-title" for="timeInput">
+              <span class="step">1</span>
+              Какое время?
+            </label>
+            <div class="time-row">
+              <span class="time-icon" aria-hidden="true">⏱</span>
+              <input
+                id="timeInput"
+                name="time"
+                class="time-input"
+                type="text"
+                value="{{ default_time }}"
+                placeholder="например, 1м 59с"
+                autocomplete="off"
+                spellcheck="false"
+                aria-describedby="parseHint"
+              >
+            </div>
+            <p id="parseHint" class="hint" aria-live="polite">
+              Напиши время: например, 1м 59с.
+            </p>
+            <div class="preset-row" role="group" aria-label="Быстрый выбор времени">
+              {% for preset in ["10с", "30с", "1м", "1м 59с", "2м", "5м"] %}
+                <button type="button" class="preset" data-preset="{{ preset }}">{{ preset }}</button>
+              {% endfor %}
+            </div>
+            <p class="micro">
+              Можно писать по-разному: <code>59с</code>, <code>1м 59с</code>,
+              <code>1:59</code> или <code>119</code>. Максимум — {{ max_clock }}.
+            </p>
+          </div>
+
+          <div class="field">
+            <div class="field-title">
+              <span class="step">2</span>
+              Куда идёт время?
+            </div>
+            <div class="segmented" role="group" aria-label="Режим таймера">
+              <button
+                type="button"
+                class="choice is-active"
+                data-group="mode"
+                data-value="down"
+                aria-pressed="true"
+              >
+                <span class="choice-icon" aria-hidden="true">⏳</span>
+                <span>Обратный отсчёт</span>
+              </button>
+              <button
+                type="button"
+                class="choice"
+                data-group="mode"
+                data-value="up"
+                aria-pressed="false"
+              >
+                <span class="choice-icon" aria-hidden="true">▶️</span>
+                <span>Вперёд</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-title">
+              <span class="step">3</span>
+              Какой цвет?
+            </div>
+            <div class="themes" role="group" aria-label="Цветовая тема">
+              {% for theme in themes %}
+                <button
+                  type="button"
+                  class="theme-btn{% if theme.id == default_theme %} is-active{% endif %}"
+                  data-group="theme"
+                  data-value="{{ theme.id }}"
+                  aria-pressed="{{ 'true' if theme.id == default_theme else 'false' }}"
+                >
+                  <span class="theme-swatch" style="background: {{ theme.swatch }}"></span>
+                  <span class="theme-name">{{ theme.name }}</span>
+                </button>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-title">
+              <span class="step">4</span>
+              Какой размер?
+            </div>
+            <div class="sizes" role="group" aria-label="Размер картинки">
+              {% for size in sizes %}
+                <button
+                  type="button"
+                  class="size-btn{% if size.value == default_size %} is-active{% endif %}"
+                  data-group="size"
+                  data-value="{{ size.value }}"
+                  aria-pressed="{{ 'true' if size.value == default_size else 'false' }}"
+                >
+                  <span class="size-px">{{ size.value }}<span class="times">×</span>{{ size.value }}</span>
+                  <span class="size-name">{{ size.name }}</span>
+                </button>
+              {% endfor %}
+            </div>
+            <p class="micro">
+              Для Scratch обычно хватает 128 или 256 — такие кадры легче для проекта.
+            </p>
+          </div>
+
+          <div class="field">
+            <div class="field-title">
+              <span class="step">5</span>
+              Насколько плавно?
+            </div>
+            <div class="segmented" role="group" aria-label="Плавность анимации">
+              <button
+                type="button"
+                class="choice fps-choice{% if default_fps == 1 %} is-active{% endif %}"
+                data-group="fps"
+                data-value="1"
+                aria-pressed="{{ 'true' if default_fps == 1 else 'false' }}"
+              >
+                <span class="choice-icon" aria-hidden="true">⚡</span>
+                <span>Чётко<small>1 кадр/с</small></span>
+              </button>
+              <button
+                type="button"
+                class="choice fps-choice{% if default_fps == 5 %} is-active{% endif %}"
+                data-group="fps"
+                data-value="5"
+                aria-pressed="{{ 'true' if default_fps == 5 else 'false' }}"
+              >
+                <span class="choice-icon" aria-hidden="true">🌈</span>
+                <span>Плавно<small>5 кадров/с</small></span>
+              </button>
+            </div>
+          </div>
+
+          <div id="formError" class="form-error" role="alert" hidden></div>
+
+          <button type="submit" class="make-btn" id="generateBtn">
+            <span class="make-btn-spinner" aria-hidden="true"></span>
+            <span class="make-btn-label" id="generateLabel">✨ Создать GIF</span>
+          </button>
+        </form>
+      </section>
+
+      <aside class="card preview-card" id="previewCard" aria-labelledby="preview-title">
+        <div class="preview-head">
+          <div>
+            <span class="eyebrow">Результат</span>
+            <h2 id="preview-title">Твоя анимация</h2>
+          </div>
+          <span class="status-badge" id="statusBadge" data-state="wait" aria-live="polite">ждём</span>
+        </div>
+
+        <div class="preview-stage" id="previewStage">
+          <div class="empty-state" id="emptyState">
+            <div class="empty-icon" aria-hidden="true">🎬</div>
+            <p class="empty-title">Здесь появится таймер</p>
+            <p class="empty-text">Выбери настройки и нажми «Создать GIF».</p>
+          </div>
+          <div class="preview-loading" id="previewLoading" hidden>
+            <span class="big-spinner" aria-hidden="true"></span>
+            <p>Рисую GIF…</p>
+            <small>Обычно это занимает несколько секунд.</small>
+          </div>
+          <img
+            id="previewImg"
+            class="preview-img"
+            alt="Готовая анимированная гифка с таймером"
+            hidden
+          >
+        </div>
+
+        <div class="meta" id="resultMeta" hidden>
+          <span class="meta-chip" id="metaSize"></span>
+          <span class="meta-chip" id="metaFrames"></span>
+          <span class="meta-chip" id="metaFps"></span>
+          <span class="meta-chip" id="metaFile"></span>
+        </div>
+
+        <p class="note" id="fpsNote" hidden></p>
+        <div id="resultError" class="form-error" role="alert" hidden></div>
+
+        <div class="download-row" id="downloadRow" hidden>
+          <a class="btn btn-primary" id="downloadGif" download>⬇️ Скачать GIF</a>
+          <button class="btn btn-secondary" id="downloadZip" type="button">
+            🗂️ Кадры для Scratch (ZIP)
+          </button>
+        </div>
+
+        <p class="micro zip-hint">
+          В ZIP лежат PNG-кадры по одному в секунду — их удобно загрузить
+          в Scratch как костюмы.
+        </p>
+
+        <details class="scratch-help">
+          <summary>Как вставить в Scratch?</summary>
+          <ol>
+            <li>Скачай ZIP и распакуй его.</li>
+            <li>Открой спрайт → вкладка «Костюмы».</li>
+            <li>Нажми «Загрузить костюм» и выбери PNG-файлы из папки.</li>
+            <li>
+              Собери скрипт: <code>когда нажат флажок</code> →
+              <code>повторять всегда</code> → <code>следующий костюм</code> →
+              <code>ждать 1 секунд</code>.
+            </li>
+          </ol>
+        </details>
+      </aside>
+    </div>
+
+    <footer class="footer">
+      <span>Работает локально на порту 5000</span>
+      <span aria-hidden="true">•</span>
+      <span>Python + Flask</span>
+    </footer>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>
